@@ -293,6 +293,12 @@ input[type=text],input[type=password],input[type=number],input[type=time],select
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pick" accept="image/*" hidden>
 <input type="file" id="imp" accept="application/json,.json" hidden>
+<script>
+// Safety net: if the app can't start (e.g. a file is missing), don't stay stuck on the launch screen.
+setTimeout(function(){ if (window.__booted) return; var sp=document.getElementById('splash'); if(!sp) return;
+  sp.innerHTML='<div style="max-width:320px;text-align:center;padding:24px"><h1 style="font-size:20px">App didn\'t load</h1><p style="color:#8e8b85;margin:10px 0 18px">A file is missing or still updating. If you just uploaded new files, wait 2 minutes and reopen. Otherwise re-upload all the app files to GitHub.</p><button onclick="location.reload()" style="min-height:48px;padding:0 22px;border-radius:14px;border:0;background:linear-gradient(135deg,#ffb347,#ff5a1f,#e0115f);color:#fff;font-weight:700">Try again</button></div>';
+}, 6000);
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
-# Iron Streak — Naman's personal gym streak app
+# Iron Streak
 
-Installable app (PWA). Open the hosted link on your phone and add it to the home screen.
-All data and photos stay on the phone. Use Me → Backup → Export now and then.
+**Designed & built by Naman Gajjar.**
 
-Files: index.html, app.js, ai.js, sw.js, manifest.webmanifest, icons (*.png).
-Host all files together in one folder (e.g. GitHub Pages, root of the repo).
+A personal gym streak app: AI-verified photo check-ins, Sunday rest days, excuse passes,
+ranks, medals, PR tracking, and cloud sync across phones through a private GitHub repo.
+
+Install: open https://naman823-web.github.io/Iron-Streak111/ on your phone and add it to the home screen.

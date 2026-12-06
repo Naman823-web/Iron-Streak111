@@ -798,6 +798,7 @@ async function loadAll() {
   if (sync && sync.repo && sync.token) { SY.cfg = { repo: sync.repo, token: sync.token }; SY.last = sync.last || 0; }
 }
 (async () => {
+  window.__booted = true;
   try { await loadAll(); } catch { toast('Storage is unavailable in this browser mode.'); S.set = { ...DEF_SET, start: key(new Date()) }; }
   if (!S.set.start) { S.set.start = key(new Date()); try { await saveSet(); } catch {} }
   render(); paintSync();
