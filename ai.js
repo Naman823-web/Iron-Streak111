@@ -2,19 +2,27 @@
 // Downloads the model once (cached by the browser), then works offline. Photos never leave the phone.
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/dist/transformers.min.js';
 const MODEL = 'Xenova/clip-vit-base-patch32';
-const LABEL_VERSION = 'v1';
+const LABEL_VERSION = 'v2';
 
+// Check 1: what is in the photo (gym equipment vs everything else, including home workouts)
 export const POS = [
-  'a photo inside a gym with exercise machines',
-  'a photo of dumbbells on a rack in a gym',
-  'a photo of a barbell with weight plates',
-  'a mirror selfie of a person in a gym',
-  'a photo of a person lifting weights in a gym',
+  'a photo inside a commercial gym with rows of exercise machines',
+  'a photo of a gym floor with racks of dumbbells and big mirrors',
+  'a photo of a squat rack and barbell in a gym',
+  'a photo of a cable crossover machine in a gym',
   'a photo of treadmills and cardio machines in a fitness center',
-  'a photo of a squat rack and bench in a gym',
-  'a photo of a cable machine in a gym'
+  'a mirror selfie of a person in a gym with machines behind',
+  'a photo of a person lifting weights in a busy gym',
+  'a photo of weight plates stacked on a rack in a gym'
 ];
 export const NEG = [
+  'a photo of dumbbells on the floor at home',
+  'a home workout setup in a bedroom or living room',
+  'a robot vacuum cleaner on a floor',
+  'a photo of household items on a floor',
+  'a photo of a tiled floor inside a house',
+  'a photo of furniture like a sofa, bed or table',
+  'a photo of a yoga mat at home',
   'a photo of a bedroom',
   'a photo of a living room at home',
   'a photo of an office or classroom',
@@ -28,8 +36,11 @@ export const NEG = [
   'a photo of a kitchen',
   'a photo of a shop or mall'
 ];
-const LABELS = [...POS, ...NEG];
-const NICE = s => s.replace(/^a (photo|selfie|screenshot|mirror selfie) (of |inside )?/, '').replace(/^a /, '');
+// Check 2: where the photo was taken (a real gym vs a home or anywhere else)
+const PLACE_GYM = ['a photo taken inside a commercial gym or fitness center', 'a photo of a public gym full of equipment'];
+const PLACE_OTHER = ['a photo taken inside a house or apartment', 'a photo of a room in someone\'s home', 'a photo taken outdoors', 'a photo of a screen or a printed picture'];
+const LABELS = [...POS, ...NEG, ...PLACE_GYM, ...PLACE_OTHER];
+const NICE = s => s.replace(/^a (photo|selfie|screenshot|mirror selfie|home workout setup) (of |inside |taken inside )?/, '').replace(/^a /, '');
 
 let T = null, processor = null, vision = null, labelEmb = null, loading = null;
 
@@ -74,17 +85,23 @@ export function load(kv, onProgress = () => {}) {
 }
 
 // Returns {score: 0..1 gym probability, top: label text, gym: bool-ish top is positive, emb: normalized image embedding}
+const softmax = xs => { const m = Math.max(...xs), ex = xs.map(x => Math.exp(x - m)), t = ex.reduce((a, b) => a + b, 0); return ex.map(x => x / t); };
+
+// Returns {pass, score 0..1, equip, place, home, top, emb}
 export async function analyse(blob) {
   if (window.__aiStub) return window.__aiStub(blob);
   const img = await T.RawImage.fromBlob(blob);
   const inputs = await processor(img);
   const { image_embeds } = await vision(inputs);
   const emb = norm(Array.from(image_embeds.data));
-  const logits = labelEmb.map(t => 100 * dot(emb, t));
-  const m = Math.max(...logits);
-  const ex = logits.map(x => Math.exp(x - m)); const sum = ex.reduce((a, b) => a + b, 0);
-  const p = ex.map(x => x / sum);
-  let score = 0; for (let i = 0; i < POS.length; i++) score += p[i];
-  let ti = 0; p.forEach((v, i) => { if (v > p[ti]) ti = i; });
-  return { score, top: NICE(LABELS[ti]), topIsGym: ti < POS.length, emb: emb.map(x => Math.round(x * 1e4) / 1e4) };
+  const logit = i => 100 * dot(emb, labelEmb[i]);
+  const nC = POS.length + NEG.length, nP = PLACE_GYM.length + PLACE_OTHER.length;
+  const pc = softmax(Array.from({ length: nC }, (_, i) => logit(i)));
+  const pp = softmax(Array.from({ length: nP }, (_, i) => logit(nC + i)));
+  let equip = 0; for (let i = 0; i < POS.length; i++) equip += pc[i];
+  let place = 0; for (let i = 0; i < PLACE_GYM.length; i++) place += pp[i];
+  let ti = 0; pc.forEach((v, i) => { if (v > pc[ti]) ti = i; });
+  const home = pp[PLACE_GYM.length] + pp[PLACE_GYM.length + 1] > .5 || (ti >= POS.length && ti < POS.length + 7);
+  const pass = equip >= .55 && place >= .6 && ti < POS.length;
+  return { pass, score: Math.min(equip, place), equip, place, home, top: NICE(LABELS[ti]), emb: emb.map(x => Math.round(x * 1e4) / 1e4) };
 }

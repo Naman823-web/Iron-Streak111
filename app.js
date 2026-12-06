@@ -65,11 +65,11 @@ const RANKS = [
   { n: 24, name: 'Platinum', c: ['#e3fdff', '#4fa3b5'] }, { n: 50, name: 'Diamond', c: ['#bfe9ff', '#2f6bff'] },
   { n: 75, name: 'Master', c: ['#ebc6ff', '#7a2dff'] }, { n: 100, name: 'Grandmaster', c: ['#ffb0c0', '#d40f58'] },
   { n: 150, name: 'Titan', c: ['#ffc58a', '#ff3d2e'] }, { n: 200, name: 'Mythic', c: ['#a8ffe4', '#0fa77a'] },
-  { n: 312, name: 'Legend', c: ['#fff6cc', '#ff7a18'] }];
+  { n: 365, name: 'Legend', c: ['#fff6cc', '#ff7a18'] }];
 const MEDALS = [
   { n: 3, name: 'Warm-Up Set' }, { n: 6, name: 'Full Week' }, { n: 12, name: 'Two-Week Grind' }, { n: 24, name: 'Iron Month' },
   { n: 50, name: 'Half Century' }, { n: 75, name: 'Beast Mode' }, { n: 100, name: 'Centurion' }, { n: 150, name: 'Unbreakable' },
-  { n: 200, name: 'Titan Will' }, { n: 312, name: 'Year of Iron' }];
+  { n: 200, name: 'Titan Will' }, { n: 365, name: 'Year of Iron' }];
 const BADGES = [
   { g: '1', name: 'First Rep', d: 'First verified check-in', c: ['#ffd166', '#ff5a1f'], t: s => s.total >= 1 },
   { g: '6/6', name: 'Perfect Week', d: 'Mon–Sat, all six days', c: ['#ffe58f', '#c98a12'], t: s => s.fullWeeks >= 1 },
@@ -529,10 +529,11 @@ async function checkIn(f) {
     return;
   }
   const pct = Math.round(r.score * 100);
-  const meter = h('div', { class: 'meter' }, h('i', { style: `width:0;background:${pct >= 50 ? 'var(--green)' : 'var(--red)'}` }));
+  const meter = h('div', { class: 'meter' }, h('i', { style: `width:0;background:${(r.pass ?? r.score >= .5) ? 'var(--green)' : 'var(--red)'}` }));
   res.replaceChildren(h('div', { class: 'row between small', style: 'margin-top:14px' }, h('span', null, 'Gym confidence'), h('b', null, pct + '%')), meter, h('div', { class: 'small mute', style: 'margin-top:6px' }, 'AI sees: ' + r.top));
   requestAnimationFrame(() => { meter.firstChild.style.width = pct + '%'; });
-  if (r.score < .5) { set(st2, 'bad', 'Not a gym (' + pct + '%)'); fail('This doesn\'t look like a gym. Get equipment in the frame: racks, dumbbells, machines or the gym floor.'); return; }
+  const pass = r.pass ?? (r.score >= .5);
+  if (!pass) { set(st2, 'bad', r.home ? 'Looks like home, not a gym' : 'Not a gym (' + pct + '%)'); fail(r.home ? 'This looks like it was taken at home. Home workouts don\'t count: snap the photo inside your gym, with machines, racks or the gym floor in view.' : 'This doesn\'t look like a gym. Get the gym itself in the frame: machines, racks, mirrors or the gym floor.'); return; }
   set(st2, 'ok', 'Gym confirmed (' + pct + '%)');
   set(st3, 'run'); await new Promise(x => setTimeout(x, 350));
   if (r.emb && r.emb.length > 1) for (const [k, e] of Object.entries(S.embs)) if (k !== s.tk && AI.dot(r.emb, e) > .985) { set(st3, 'bad', 'Same photo as ' + fmtDay(k)); fail('This is the same photo as ' + fmtDay(k) + '. Take a new one today.'); return; }
