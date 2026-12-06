@@ -1,4 +1,5 @@
 import * as AI from './ai.js';
+import * as Sync from './sync.js';
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -93,22 +94,24 @@ const QUOTES = [
   'Your future self is watching. Make him proud.', 'Motivation gets you started. Habit keeps the streak alive.',
   'Lift heavy, rest well, come back hungrier.', 'Every check-in is a vote for the person you want to be.',
   'Push today, pull tomorrow, never quit.', 'The bar is the same weight on bad days. Lift it anyway.',
-  'Comfort is the enemy of growth.', 'Leg day is not optional, Naman.', 'Earn your rest day.',
+  'Comfort is the enemy of growth.', 'Leg day is not optional. Ever.', 'Earn your rest day.',
   'Chase the pump, keep the streak.', 'Be the guy who never misses.', 'Twenty minutes still beats zero.',
   'Respect the warm-up, then go to war.', 'Fire up. Lock in. Check in.'];
 
 /* ---------- state ---------- */
-const S = { days: {}, set: {}, plan: null, logs: {}, bw: [], embs: {} };
-const DEF_SET = { name: 'Naman', start: null, excuseLimit: 4, reminder: '18:00', strict: true, onboarded: false, aiReady: false, fx: true };
+const S = { days: {}, set: {}, plan: null, planU: 0, logs: {}, bw: [], embs: {}, deleted: {}, pmeta: {} };
+const DEF_SET = { name: '', start: null, excuseLimit: 4, reminder: '18:00', strict: true, onboarded: false, aiReady: false, fx: true, u: 0 };
 const saveSet = () => kv.set('settings', S.set);
-const saveLogs = () => kv.set('logs', S.logs);
+const saveLogs = k => { if (k && S.logs[k]) S.logs[k].u = Date.now(); markDirty(); return kv.set('logs', S.logs); };
+const touchSet = () => { S.set.u = Date.now(); markDirty(); };
 const photoURL = new Map();
 async function photoSrc(k) {
   if (photoURL.has(k)) return photoURL.get(k);
   let b = null; try { b = await DB.get('photos', k); } catch {}
   const u = b ? URL.createObjectURL(b) : null; photoURL.set(k, u); return u;
 }
-const planFor = s => (S.plan && S.plan[s]) || DEFAULT_PLAN[s] || [];
+const validPlan = v => Array.isArray(v) && v.length && v.every(r => Array.isArray(r) && typeof r[0] === 'string' && typeof (r[1] ?? '') === 'string');
+const planFor = s => (S.plan && validPlan(S.plan[s]) && S.plan[s]) || DEFAULT_PLAN[s] || [];
 const sessionOf = k => (S.logs[k] && S.logs[k].session) || SESSION[parse(k).getDay()];
 
 /* ---------- core logic ---------- */
@@ -232,7 +235,7 @@ function countUp(el, from, to) {
 (function ticks() { let g = ''; for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, r1 = 108, r2 = i % 5 ? 104 : 100; g += `<line x1="${150 + r1 * Math.cos(a)}" y1="${150 + r1 * Math.sin(a)}" x2="${150 + r2 * Math.cos(a)}" y2="${150 + r2 * Math.sin(a)}" stroke="rgba(255,255,255,${i % 5 ? .08 : .18})" stroke-width="2"/>`; } $('#ticks').innerHTML = g; })();
 
 function renderHome(s) {
-  const hr = s.now.getHours(), name = S.set.name || 'Naman';
+  const hr = s.now.getHours(), name = S.set.name || 'Champ';
   $('#hello').textContent = (hr < 5 ? 'Late night, ' : hr < 12 ? 'Good morning, ' : hr < 17 ? 'Good afternoon, ' : 'Good evening, ') + name;
   $('#dateLine').textContent = DF[s.tw] + ', ' + s.now.getDate() + ' ' + MON[s.now.getMonth()] + (s.tw === 0 ? ' · Rest day' : ' · ' + SESSION[s.tw] + ' day');
   $('#lvPill').textContent = 'LV ' + s.lvl;
@@ -288,7 +291,7 @@ function renderTrain(s) {
   if (ses === 'Rest') {
     card.append(h('h3', { style: 'font-size:17px' }, 'Recovery checklist'), h('ul', { class: 'mute', style: 'padding-left:18px;margin:8px 0 0' }, h('li', null, '7+ hours of sleep if you can'), h('li', null, 'Hit your protein (whey + real food)'), h('li', null, 'Walk 20–30 minutes, light stretching'), h('li', null, 'Plan tomorrow\'s Push A session')),
       h('p', { class: 'small mute', style: 'margin:14px 0 8px' }, 'Feeling strong? Start a bonus session:'),
-      h('div', { class: 'chips' }, ['Push A', 'Pull A', 'Legs A'].map(x => h('button', { type: 'button', onclick: async () => { S.logs[k] = { ...(S.logs[k] || {}), session: x, ex: (S.logs[k] && S.logs[k].ex) || {} }; await saveLogs(); render(); } }, x))));
+      h('div', { class: 'chips' }, ['Push A', 'Pull A', 'Legs A'].map(x => h('button', { type: 'button', onclick: async () => { S.logs[k] = { ...(S.logs[k] || {}), session: x, ex: (S.logs[k] && S.logs[k].ex) || {} }; await saveLogs(k); render(); } }, x))));
     $('#editPlan').hidden = true; renderPRs(); return;
   }
   $('#editPlan').hidden = false;
@@ -303,10 +306,10 @@ function renderTrain(s) {
     const pb = prev[name];
     const meta = h('div', { class: 'm' }, sets, pb ? h('span', { class: 'pr' }, ' · PR ' + pb.kg + ' kg') : null);
     const chk = h('button', { class: 'chk' + (st.d ? ' on' : ''), type: 'button', 'aria-label': 'Mark ' + name + ' done' });
-    chk.onclick = async () => { const v = !(log.ex[name] && log.ex[name].d); log.ex[name] = { ...(log.ex[name] || {}), d: v }; buzz(15); await saveLogs(); renderTrain(compute()); };
+    chk.onclick = async () => { const v = !(log.ex[name] && log.ex[name].d); log.ex[name] = { ...(log.ex[name] || {}), d: v }; buzz(15); await saveLogs(k); renderTrain(compute()); };
     const inp = h('input', { type: 'number', inputmode: 'decimal', step: '0.5', min: '0', placeholder: 'kg', value: st.kg || '', 'aria-label': name + ' top set kg' });
     inp.onchange = async () => {
-      const kg = Number(inp.value); log.ex[name] = { ...(log.ex[name] || {}), kg: kg > 0 ? kg : null }; await saveLogs();
+      const kg = Number(inp.value); log.ex[name] = { ...(log.ex[name] || {}), kg: kg > 0 ? kg : null }; await saveLogs(k);
       if (kg > 0 && pb && kg > pb.kg) { nm.append(h('span', { class: 'newpr' }, 'NEW PR')); toast('New PR! ' + name + ' ' + kg + ' kg'); confetti(70); chime('pr'); buzz([30, 40, 60]); }
       render();
     };
@@ -333,8 +336,8 @@ $('#editPlan').onclick = () => {
     h('div', { class: 'acts' }, h('button', { class: 'btn go', type: 'button', onclick: async () => {
       const rows = ta.value.split('\n').map(l => l.split('|').map(x => x.trim())).filter(r => r[0]).map(r => [r[0].slice(0, 60), (r[1] || '').slice(0, 30)]);
       if (!rows.length) { toast('Add at least one exercise.'); return; }
-      S.plan = { ...(S.plan || {}), [ses]: rows }; await kv.set('plan', S.plan); closeSheet(); render(); toast(ses + ' updated');
-    } }, 'Save ' + 'plan'), h('button', { class: 'btn', type: 'button', onclick: async () => { if (S.plan) delete S.plan[ses]; await kv.set('plan', S.plan || {}); fill(); toast(ses + ' reset to default'); } }, 'Reset this day to default')));
+      S.plan = { ...(S.plan || {}), [ses]: rows }; S.planU = Date.now(); await kv.set('plan', S.plan); await kv.set('planU', S.planU); markDirty(); closeSheet(); render(); toast(ses + ' updated');
+    } }, 'Save ' + 'plan'), h('button', { class: 'btn', type: 'button', onclick: async () => { if (S.plan) delete S.plan[ses]; S.planU = Date.now(); await kv.set('plan', S.plan || {}); await kv.set('planU', S.planU); markDirty(); fill(); toast(ses + ' reset to default'); } }, 'Reset this day to default')));
 };
 
 /* ---------- rest timer ---------- */
@@ -392,8 +395,8 @@ function drawBW() {
 }
 $('#bwAdd').onclick = async () => {
   const v = Number($('#bwIn').value); if (!(v > 20 && v < 300)) { toast('Enter your weight in kg'); return; }
-  const tk = key(new Date()); S.bw = S.bw.filter(x => x.d !== tk).concat({ d: tk, kg: Math.round(v * 10) / 10 }).sort((a, b) => a.d < b.d ? -1 : 1);
-  await kv.set('bw', S.bw); $('#bwIn').value = ''; toast('Weight logged'); render();
+  const tk = key(new Date()); S.bw = S.bw.filter(x => x.d !== tk).concat({ d: tk, kg: Math.round(v * 10) / 10, u: Date.now() }).sort((a, b) => a.d < b.d ? -1 : 1);
+  await kv.set('bw', S.bw); markDirty(); $('#bwIn').value = ''; toast('Weight logged'); render();
 };
 addEventListener('resize', () => { if (curView === 'stats') drawBW(); });
 
@@ -411,7 +414,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInsta
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 function renderMe(s) {
-  const nm = S.set.name || 'Naman'; $('#av').textContent = nm.trim()[0] ? nm.trim()[0].toUpperCase() : 'N'; $('#meName').textContent = nm;
+  const nm = S.set.name || 'Champ'; $('#av').textContent = nm.trim()[0].toUpperCase(); $('#meName').textContent = nm;
   $('#meSub').textContent = s.rank.name + ' · Level ' + s.lvl + ' · since ' + fmtDay(s.start);
   // gallery
   const ks = Object.keys(S.days).sort().reverse(); const g = $('#gal'); g.replaceChildren(); $('#galCount').textContent = ks.length + ' entries';
@@ -426,12 +429,13 @@ function renderMe(s) {
     else if (isIOS()) ic.append(h('p', { class: 'mute small', style: 'margin:4px 0 0' }, 'In Safari: tap the Share button, then "Add to Home Screen", then Add.'));
     else ic.append(h('p', { class: 'mute small', style: 'margin:4px 0 0' }, 'In Chrome: tap the ⋮ menu, then "Install app" or "Add to Home screen".'));
   }
+  renderSyncCard();
   // settings
   const st = $('#settings'); st.replaceChildren(h('h3', { style: 'font-size:16px;margin-bottom:6px' }, 'Settings'));
-  const nameIn = h('input', { type: 'text', value: nm, maxlength: 30 }); nameIn.onchange = async () => { S.set.name = nameIn.value.trim() || 'Naman'; await saveSet(); render(); };
-  const lim = h('select', null, [2, 3, 4, 6, 99].map(v => h('option', { value: v, selected: limit() === v }, v === 99 ? 'Unlimited' : v + ' per month'))); lim.onchange = async () => { S.set.excuseLimit = Number(lim.value); await saveSet(); render(); };
-  const rem = h('input', { type: 'time', value: S.set.reminder || '18:00' }); rem.onchange = async () => { S.set.reminder = rem.value; await saveSet(); };
-  const tog = (k, lbl, sub) => { const b = h('button', { class: 'tog' + (S.set[k] ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(!!S.set[k]), 'aria-label': lbl }); b.onclick = async () => { S.set[k] = !S.set[k]; await saveSet(); render(); }; return h('div', { class: 'set' }, h('div', { class: 'row between' }, h('div', null, h('label', null, lbl), h('div', { class: 'small mute' }, sub)), b)); };
+  const nameIn = h('input', { type: 'text', value: nm, maxlength: 30 }); nameIn.onchange = async () => { S.set.name = nameIn.value.trim().slice(0, 30) || S.set.name; touchSet(); await saveSet(); render(); };
+  const lim = h('select', null, [2, 3, 4, 6, 99].map(v => h('option', { value: v, selected: limit() === v }, v === 99 ? 'Unlimited' : v + ' per month'))); lim.onchange = async () => { S.set.excuseLimit = Number(lim.value); touchSet(); await saveSet(); render(); };
+  const rem = h('input', { type: 'time', value: S.set.reminder || '18:00' }); rem.onchange = async () => { S.set.reminder = rem.value; touchSet(); await saveSet(); };
+  const tog = (k, lbl, sub) => { const b = h('button', { class: 'tog' + (S.set[k] ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(!!S.set[k]), 'aria-label': lbl }); b.onclick = async () => { S.set[k] = !S.set[k]; if (k === 'strict') touchSet(); await saveSet(); render(); }; return h('div', { class: 'set' }, h('div', { class: 'row between' }, h('div', null, h('label', null, lbl), h('div', { class: 'small mute' }, sub)), b)); };
   const aiTxt = AI.isLoaded() || S.set.aiReady ? 'Ready on this phone. Works offline.' : 'Not set up yet. One-time download (about 150 MB), Wi-Fi recommended.';
   const aiProg = h('div', { class: 'dl', hidden: true }, h('i')), aiBtn = h('button', { class: 'btn sm', type: 'button' }, S.set.aiReady ? 'Re-check' : 'Set up now');
   aiBtn.onclick = async () => { aiBtn.disabled = true; aiProg.hidden = false; try { await ensureAI((f, t) => { aiProg.firstChild.style.width = Math.round(f * 100) + '%'; aiBtn.textContent = t; }); toast('AI verifier ready'); } catch { toast('Download failed. Check your internet and try again.'); } aiBtn.disabled = false; render(); };
@@ -468,14 +472,15 @@ $('#imp').onchange = async () => {
       for (const [k, v] of Object.entries(d.days || {})) if (/^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v === 'object') await DB.put('days', k, v);
       for (const [k, v] of Object.entries(d.photos || {})) if (typeof v === 'string' && v.startsWith('data:image/')) { const b = await (await fetch(v)).blob(); await DB.put('photos', k, b); }
       await kv.set('settings', { ...DEF_SET, ...(d.settings || {}), aiReady: S.set.aiReady }); await kv.set('plan', d.plan || {}); await kv.set('logs', d.logs || {}); await kv.set('bw', Array.isArray(d.bw) ? d.bw : []); await kv.set('embs', d.embs || {});
-      photoURL.clear(); await loadAll(); closeSheet(); render(); toast('Backup restored');
+      photoURL.clear(); await loadAll(); S.pmeta = {}; for (const [k] of await DB.entries('photos')) if (S.days[k]) S.pmeta[k] = S.days[k].ts; await kv.set('pmeta', S.pmeta); touchSet(); await saveSet(); closeSheet(); render(); toast('Backup restored');
     } }, 'Restore'), h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Cancel')));
 };
 function confirmReset() {
-  const pn = openSheet('Reset everything?'); pn.append(h('p', { class: 'mute' }, 'Deletes every check-in, photo, workout log and weight entry, and starts your streak from today. This can\'t be undone. Export a backup first if you might want it.'),
+  const pn = openSheet('Reset everything?'); pn.append(h('p', { class: 'mute' }, 'Deletes every check-in, photo, workout log and weight entry, and starts your streak from today. This can\'t be undone. Export a backup first if you might want it. If cloud sync is on, it\'s also wiped from the cloud and your other phone.'),
     h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', style: 'color:var(--red);border-color:rgba(255,77,77,.5)', onclick: async () => {
-      await DB.clear('days'); await DB.clear('photos'); S.days = {}; S.logs = {}; S.bw = []; S.embs = {}; photoURL.clear();
-      await kv.set('logs', {}); await kv.set('bw', []); await kv.set('embs', {}); S.set.start = key(new Date()); await saveSet(); lastCur = null; closeSheet(); render(); toast('Fresh start. Day one begins now.');
+      const now = Date.now(); for (const k of Object.keys(S.days)) S.deleted[k] = now; await kv.set('deleted', S.deleted);
+      await DB.clear('days'); await DB.clear('photos'); S.days = {}; S.logs = {}; S.bw = []; S.embs = {}; S.pmeta = {}; photoURL.clear();
+      await kv.set('logs', {}); await kv.set('bw', []); await kv.set('embs', {}); await kv.set('pmeta', {}); S.set.start = key(new Date()); S.set.reset = now; touchSet(); await saveSet(); lastCur = null; closeSheet(); render(); toast('Fresh start. Day one begins now.');
     } }, 'Yes, delete everything'), h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Cancel')));
 }
 
@@ -491,7 +496,8 @@ function snap() { cam.value = ''; cam.click(); }
 cam.onchange = () => { const f = cam.files && cam.files[0]; if (f) checkIn(f); };
 async function saveDay(k, entry, photoBlob) {
   S.days[k] = entry; await DB.put('days', k, entry);
-  if (photoBlob) { await DB.put('photos', k, photoBlob); const old = photoURL.get(k); if (old) URL.revokeObjectURL(old); photoURL.set(k, URL.createObjectURL(photoBlob)); }
+  if (photoBlob) { await DB.put('photos', k, photoBlob); S.pmeta[k] = entry.ts; await kv.set('pmeta', S.pmeta); const old = photoURL.get(k); if (old) URL.revokeObjectURL(old); photoURL.set(k, URL.createObjectURL(photoBlob)); }
+  markDirty();
 }
 async function checkIn(f) {
   const s = compute(), pn = openSheet(s.tw === 0 ? 'Bonus session check-in' : sessionOf(s.tk) + ' check-in', true);
@@ -595,7 +601,7 @@ async function openDay(k) {
   if (e.reason) pn.append(h('p', null, e.reason));
   const lg = S.logs[k] && S.logs[k].ex; if (lg) { const done = Object.entries(lg).filter(([, v]) => v.d || v.kg); if (done.length) pn.append(h('div', { class: 'card' }, h('b', null, 'Workout'), ...done.map(([n, v]) => h('div', { class: 'row between small', style: 'padding:6px 0;border-top:1px solid var(--line)' }, h('span', null, (v.d ? '✓ ' : '') + n), h('span', { class: 'mute' }, v.kg ? v.kg + ' kg' : ''))))); }
   let armed = false; const rm = h('button', { class: 'btn', type: 'button', style: 'margin-top:16px;color:var(--red)' }, 'Remove this entry');
-  rm.onclick = async () => { if (!armed) { armed = true; rm.textContent = 'Tap again to remove (this can change your streak)'; return; } delete S.days[k]; delete S.embs[k]; await DB.del('days', k); await DB.del('photos', k); await kv.set('embs', S.embs); photoURL.delete(k); closeSheet(); lastCur = null; render(); toast('Entry removed'); };
+  rm.onclick = async () => { if (!armed) { armed = true; rm.textContent = 'Tap again to remove (this can change your streak)'; return; } delete S.days[k]; delete S.embs[k]; delete S.pmeta[k]; S.deleted[k] = Date.now(); await DB.del('days', k); await DB.del('photos', k); await kv.set('embs', S.embs); await kv.set('pmeta', S.pmeta); await kv.set('deleted', S.deleted); photoURL.delete(k); markDirty(); closeSheet(); lastCur = null; render(); toast('Entry removed'); };
   pn.append(rm);
 }
 
@@ -611,7 +617,7 @@ async function shareCard() {
   const rg = g.createRadialGradient(W / 2, 760, 50, W / 2, 760, 600); rg.addColorStop(0, 'rgba(255,90,31,.45)'); rg.addColorStop(1, 'rgba(255,90,31,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
   const eg = g.createLinearGradient(200, 400, 880, 1100); eg.addColorStop(0, '#ffb347'); eg.addColorStop(.5, '#ff5a1f'); eg.addColorStop(1, '#e0115f');
   g.textAlign = 'center'; g.fillStyle = '#f6f4f0'; g.font = '700 44px Inter, sans-serif'; g.fillText('IRON STREAK', W / 2, 200);
-  g.font = '800 64px Unbounded, sans-serif'; g.fillText((S.set.name || 'Naman').toUpperCase(), W / 2, 290);
+  g.font = '800 64px Unbounded, sans-serif'; g.fillText((S.set.name || 'Champ').toUpperCase(), W / 2, 290);
   g.lineWidth = 34; g.strokeStyle = 'rgba(255,255,255,.09)'; g.beginPath(); g.arc(W / 2, 780, 330, 0, Math.PI * 2); g.stroke();
   const frac = s.nextRank ? (s.cur - s.rank.n) / (s.nextRank.n - s.rank.n) : 1; g.strokeStyle = eg; g.lineCap = 'round'; g.shadowColor = 'rgba(255,90,31,.8)'; g.shadowBlur = 40; g.beginPath(); g.arc(W / 2, 780, 330, -Math.PI / 2, -Math.PI / 2 + Math.max(.02, frac) * Math.PI * 2); g.stroke(); g.shadowBlur = 0;
   g.fillStyle = eg; g.font = `800 ${s.cur > 99 ? 230 : 300}px Unbounded, sans-serif`; g.fillText(String(s.cur), W / 2, 880);
@@ -621,12 +627,13 @@ async function shareCard() {
   st.forEach(([v, l], i) => { const x = W / 2 + (i - 1) * 320; g.fillStyle = '#f6f4f0'; g.font = '800 72px Unbounded, sans-serif'; g.fillText(String(v), x, 1420); g.fillStyle = '#8e8b85'; g.font = '700 32px Inter, sans-serif'; g.fillText(l, x, 1475); });
   const mon = add(s.now, -((s.tw + 6) % 7));
   for (let i = 0; i < 7; i++) { const d = add(mon, i), e = S.days[key(d)], x = W / 2 + (i - 3) * 120, y = 1640; g.beginPath(); g.arc(x, y, 42, 0, Math.PI * 2); if (e && e.status === 'gym') { g.fillStyle = eg; g.fill(); } else if (e) { g.fillStyle = '#3d8bff'; g.fill(); } else { g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 4; g.stroke(); } g.fillStyle = '#fff'; g.font = '700 30px Inter, sans-serif'; g.fillText(DN[d.getDay()][0], x, y + 11); }
-  g.fillStyle = '#8e8b85'; g.font = '600 32px Inter, sans-serif'; g.fillText(fmtDay(s.tk) + ' · verified gym check-ins', W / 2, 1800);
+  g.fillStyle = '#8e8b85'; g.font = '600 32px Inter, sans-serif'; g.fillText(fmtDay(s.tk) + ' · AI-verified gym check-ins', W / 2, 1790); g.fillStyle = '#5d5b57'; g.font = '600 28px Inter, sans-serif'; g.fillText('IRON STREAK · BY NAMAN GAJJAR', W / 2, 1850);
   const blob = await new Promise(r => c.toBlob(r, 'image/png')); const file = new File([blob], 'iron-streak-' + s.cur + '.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My Iron Streak' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   download(blob, file.name);
 }
 $('#shareBtn').onclick = shareCard;
+$('#cloud').onclick = () => go('me');
 
 /* ---------- app badge ---------- */
 function badge(s) { try { const pend = s.tw !== 0 && !s.te; if (navigator.setAppBadge) pend ? navigator.setAppBadge(1) : navigator.clearAppBadge(); } catch {} }
@@ -634,29 +641,172 @@ function badge(s) { try { const pend = s.tw !== 0 && !s.te; if (navigator.setApp
 /* ---------- onboarding ---------- */
 function onboard() {
   const ob = $('#ob'); ob.classList.add('on');
+  const nmIn = h('input', { type: 'text', id: 'obName', maxlength: 30, placeholder: 'Your first name', autocomplete: 'given-name', autocapitalize: 'words', value: S.set.name || '', style: 'text-align:center;font-size:18px;font-weight:600;margin-top:8px' });
+  const nmErr = h('p', { class: 'small', style: 'color:var(--red);margin:6px 0 0;min-height:1.2em' });
+  const head = h('h1');
+  const paintHead = () => { const n = nmIn.value.trim(); head.replaceChildren('Welcome', n ? ', ' : '', n ? h('span', { class: 'grad-t' }, n) : ''); };
+  nmIn.oninput = () => { nmErr.textContent = ''; paintHead(); }; paintHead();
+  const finishOb = async (fromSync) => {
+    const n = nmIn.value.trim().slice(0, 30);
+    if (!fromSync || !S.set.name) { if (!n && !S.set.name) { nmErr.textContent = 'Tell us your name first.'; nmIn.focus(); nmIn.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } if (n) { S.set.name = n; S.set.u = Date.now(); } }
+    S.set.onboarded = true; if (!S.set.start) S.set.start = key(new Date()); await saveSet(); try { await navigator.storage?.persist?.(); } catch {} ob.classList.remove('on'); render(); confetti(90); };
+  const keyIn = h('input', { type: 'text', placeholder: 'Paste sync key (IRONSYNC:…)', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' }), lmsg = h('p', { class: 'small', style: 'text-align:left' });
+  const lgo = h('button', { class: 'btn', type: 'button', style: 'margin-top:8px' }, 'Connect & download my data');
+  lgo.onclick = async () => { const cfg = Sync.parseKey(keyIn.value); if (!cfg) { lmsg.style.color = 'var(--red)'; lmsg.textContent = 'A sync key starts with IRONSYNC:. Copy it from Me → Cloud sync on your other phone.'; return; } lgo.disabled = true; if (await connectSync(cfg, lmsg) && SY.state !== 'err') await finishOb(true); lgo.disabled = false; };
+  const linkBox = h('div', { hidden: true, style: 'margin-top:12px' }, keyIn, lgo, lmsg);
+  const linkBtn = h('button', { class: 'btn', type: 'button', style: 'margin-top:10px;border:0;background:transparent;color:var(--e1)', onclick: () => { linkBox.hidden = false; linkBtn.hidden = true; keyIn.focus(); } }, 'Already use Iron Streak on another phone?');
   const bar = h('div', { class: 'dl', hidden: true }, h('i')), aiB = h('button', { class: 'btn', type: 'button' }, 'Set up AI verifier now (≈150 MB, Wi-Fi)');
   aiB.onclick = async () => { aiB.disabled = true; bar.hidden = false; try { await ensureAI((f, t) => { bar.firstChild.style.width = Math.round(f * 100) + '%'; aiB.textContent = 'Downloading · ' + t; }); aiB.textContent = '✓ AI verifier ready'; } catch { aiB.disabled = false; aiB.textContent = 'Download failed · tap to retry'; } };
   ob.replaceChildren(h('div', { class: 'in' },
     h('div', { class: 'logo', html: '<svg viewBox="0 0 24 24" width="62" height="62"><path fill="#fff" d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>' }),
-    h('h1', null, 'Welcome, ', h('span', { class: 'grad-t' }, S.set.name || 'Naman')), h('p', { class: 'mute' }, 'Your personal gym streak. Built to keep you honest.'),
+    head, h('p', { class: 'mute' }, 'Your personal gym streak. Built to keep you honest.'),
+    h('div', { class: 'namecard' }, h('label', { for: 'obName', style: 'font-weight:600' }, 'What should we call you?'), nmIn, nmErr),
     h('ul', null, h('li', null, h('b', null, '1'), h('span', null, 'Snap a photo at the gym. The AI on your phone verifies it and your streak goes +1.')), h('li', null, h('b', null, '2'), h('span', null, 'Sundays are rest days. No photo needed, the streak is safe.')), h('li', null, h('b', null, '3'), h('span', null, 'Real emergency? Use an excuse pass with a reason and a photo. The streak holds.')), h('li', null, h('b', null, '4'), h('span', null, 'Miss a Mon–Sat day with no excuse and the streak resets to zero.'))),
     aiB, bar, h('p', { class: 'small mute' }, 'You can also do this later. Photos never leave your phone.'),
-    h('button', { class: 'btn go', type: 'button', style: 'margin-top:10px', onclick: async () => { S.set.onboarded = true; if (!S.set.start) S.set.start = key(new Date()); await saveSet(); try { await navigator.storage?.persist?.(); } catch {} ob.classList.remove('on'); render(); confetti(90); } }, 'Start my streak')));
+    h('button', { class: 'btn go', type: 'button', style: 'margin-top:10px', onclick: () => finishOb(false) }, 'Start my streak'), linkBtn, linkBox,
+    h('p', { class: 'small', style: 'margin-top:26px;color:var(--dim)' }, 'Iron Streak · designed & built by ', h('b', { style: 'color:var(--mute)' }, 'Naman Gajjar'))));
+}
+
+/* ---------- cloud sync (private GitHub repo) ---------- */
+const SY = { cfg: null, last: 0, state: 'off', err: '' };
+let syncing = false, syncAgain = false, dirtyT = null;
+function markDirty() { if (!SY.cfg) return; clearTimeout(dirtyT); dirtyT = setTimeout(() => syncNow(), 2500); }
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const syncText = () => SY.state === 'syncing' ? 'Syncing…' + (SY.err ? ' ' + SY.err : '') : SY.state === 'err' ? 'Sync problem: ' + SY.err : SY.last ? 'Synced ' + ago(SY.last) : 'Not synced yet';
+function setSync(state, err = '') { SY.state = state; SY.err = err; paintSync(); }
+function paintSync() {
+  const c = $('#cloud'); if (c) { c.hidden = !SY.cfg; c.className = 'pill cloud ' + SY.state; c.setAttribute('aria-label', 'Cloud sync: ' + syncText()); }
+  const st = document.getElementById('syncStatus'); if (st) st.textContent = syncText();
+}
+const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
+const payload = () => ({ days: S.days, deleted: S.deleted, logs: S.logs, bw: S.bw, embs: S.embs, plan: S.plan || {}, planU: S.planU || 0, set: { name: S.set.name, excuseLimit: S.set.excuseLimit, reminder: S.set.reminder, strict: S.set.strict, start: S.set.start, u: S.set.u || 0 } });
+const DK = /^\d{4}-\d\d-\d\d$/;
+async function mergeRemote(R) {
+  if (!R || typeof R !== 'object') return false;
+  let changed = false;
+  for (const [k, t] of Object.entries(R.deleted || {})) if (DK.test(k) && typeof t === 'number' && !(S.deleted[k] >= t)) { S.deleted[k] = t; changed = true; }
+  const rd = R.days && typeof R.days === 'object' ? R.days : {};
+  for (const k of new Set([...Object.keys(S.days), ...Object.keys(rd)])) {
+    if (!DK.test(k)) continue;
+    const a = S.days[k], b = rd[k] && typeof rd[k] === 'object' && (rd[k].status === 'gym' || rd[k].status === 'excused') ? rd[k] : null;
+    let pick = !a ? b : !b ? a : ((b.ts || 0) > (a.ts || 0) ? b : a);
+    if (pick && S.deleted[k] && S.deleted[k] >= (pick.ts || 0)) pick = null;
+    if (!pick && a) { delete S.days[k]; delete S.embs[k]; delete S.pmeta[k]; await DB.del('days', k); await DB.del('photos', k); photoURL.delete(k); changed = true; }
+    else if (pick && pick !== a) { S.days[k] = { ...pick, date: k }; await DB.put('days', k, S.days[k]); changed = true; }
+  }
+  for (const [k, v] of Object.entries(R.logs || {})) if (DK.test(k) && v && typeof v === 'object' && (!S.logs[k] || (v.u || 0) > (S.logs[k].u || 0))) { S.logs[k] = v; changed = true; }
+  if (Array.isArray(R.bw)) { const m = new Map(S.bw.map(x => [x.d, x])); for (const x of R.bw) if (x && DK.test(x.d) && typeof x.kg === 'number' && (!m.has(x.d) || (x.u || 0) > (m.get(x.d).u || 0))) { m.set(x.d, x); changed = true; } S.bw = [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1); }
+  for (const [k, e] of Object.entries(R.embs || {})) if (DK.test(k) && Array.isArray(e) && !S.embs[k] && S.days[k]) { S.embs[k] = e; changed = true; }
+  if (R.plan && typeof R.plan === 'object' && ((R.planU || 0) > (S.planU || 0) || (!S.plan && Object.keys(R.plan).length))) { S.plan = R.plan; S.planU = R.planU; changed = true; }
+  const rs = R.set || {};
+  if (!S.set.name && typeof rs.name === 'string' && rs.name.trim()) { S.set.name = rs.name.trim().slice(0, 30); changed = true; }
+  if ((rs.u || 0) > (S.set.u || 0)) { if (typeof rs.name === 'string') S.set.name = rs.name.slice(0, 30); if ([2, 3, 4, 6, 99].includes(rs.excuseLimit)) S.set.excuseLimit = rs.excuseLimit; if (/^\d\d:\d\d$/.test(rs.reminder || '')) S.set.reminder = rs.reminder; if (typeof rs.strict === 'boolean') S.set.strict = rs.strict; if (typeof rs.start === 'string' && DK.test(rs.start)) S.set.start = rs.start; S.set.u = rs.u; changed = true; }
+  else if (typeof rs.start === 'string' && DK.test(rs.start) && rs.start < (S.set.start || '9999') && !(S.set.reset > (rs.u || 0))) { S.set.start = rs.start; changed = true; }
+  if (changed) await Promise.all([kv.set('deleted', S.deleted), kv.set('logs', S.logs), kv.set('bw', S.bw), kv.set('embs', S.embs), kv.set('plan', S.plan || {}), kv.set('planU', S.planU || 0), kv.set('pmeta', S.pmeta), saveSet()]);
+  return changed;
+}
+async function syncNow() {
+  if (!SY.cfg) return;
+  if (!navigator.onLine) { setSync('err', 'you\'re offline. It will sync when you\'re back online.'); return; }
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; setSync('syncing');
+  try {
+    let done = false;
+    for (let i = 0; i < 3 && !done; i++) {
+      const root = await Sync.list(SY.cfg, '');
+      const f = root.find(x => x.name === 'data.json');
+      let R = null; if (f) { const j = await Sync.readJSON(SY.cfg, 'data.json'); R = j && j.data; }
+      if (await mergeRemote(R)) render();
+      const mine = payload();
+      if (R && stable(mine) === stable(R)) { done = true; break; }
+      done = await Sync.writeJSON(SY.cfg, 'data.json', { app: 'iron-streak', by: 'Naman Gajjar', v: 1, at: new Date().toISOString(), data: mine }, f && f.sha);
+    }
+    if (!done) throw new Error('the cloud was busy, try again');
+    await syncPhotos();
+    SY.last = Date.now(); await kv.set('sync', { ...SY.cfg, last: SY.last }); setSync('ok');
+  } catch (e) { setSync('err', (e && e.message) || 'failed'); }
+  finally { syncing = false; if (syncAgain) { syncAgain = false; setTimeout(syncNow, 400); } }
+}
+async function syncPhotos() {
+  const files = await Sync.list(SY.cfg, 'photos'), remote = new Map(files.map(f => [f.name, f.sha])), want = new Set(), jobs = [];
+  for (const [k, e] of Object.entries(S.days)) {
+    const name = k + '-' + e.ts + '.jpg'; want.add(name); const local = S.pmeta[k] === e.ts;
+    if (local && !remote.has(name)) jobs.push(['up', k, name]); else if (!local && remote.has(name)) jobs.push(['down', k, name, e.ts]);
+  }
+  let i = 0;
+  for (const [t, k, name, ts] of jobs) {
+    setSync('syncing', 'photos ' + (++i) + '/' + jobs.length);
+    if (t === 'up') { const b = await DB.get('photos', k); if (b) await Sync.writeBlob(SY.cfg, 'photos/' + name, b); }
+    else { const b = await Sync.readBlob(SY.cfg, 'photos/' + name); if (b) { await DB.put('photos', k, b); S.pmeta[k] = ts; await kv.set('pmeta', S.pmeta); const old = photoURL.get(k); if (old) URL.revokeObjectURL(old); photoURL.delete(k); } }
+  }
+  for (const [name, sha] of remote) if (!want.has(name)) await Sync.remove(SY.cfg, 'photos/' + name, sha);
+  if (jobs.some(j => j[0] === 'down')) render();
+}
+async function connectSync(cfg, msg) {
+  msg.style.color = 'var(--mute)'; msg.textContent = 'Checking your repo…';
+  try {
+    const info = await Sync.check(cfg);
+    if (!info.private) { msg.style.color = 'var(--red)'; msg.textContent = 'That repo is PUBLIC, so anyone could see your photos. Make it private first: repo Settings → General → Danger Zone → Change visibility → Private.'; return false; }
+  } catch (e) { msg.style.color = 'var(--red)'; msg.textContent = 'Couldn\'t connect: ' + e.message + '.'; return false; }
+  SY.cfg = cfg; await kv.set('sync', { ...cfg, last: 0 }); paintSync();
+  msg.textContent = 'Connected. Syncing your data…'; await syncNow();
+  if (SY.state === 'err') { msg.style.color = 'var(--red)'; msg.textContent = 'Connected, but the first sync failed: ' + SY.err; }
+  else { toast('Cloud sync is on'); confetti(60); }
+  render(); return true;
+}
+function renderSyncCard() {
+  const c = $('#syncCard'); c.replaceChildren(h('div', { class: 'row between' }, h('h3', { style: 'font-size:16px' }, 'Cloud sync'), h('span', { class: 'pill', style: SY.cfg ? 'color:var(--green)' : '' }, SY.cfg ? 'On' : 'Off')));
+  const msg = h('p', { class: 'small', style: 'margin:8px 0 0' });
+  if (SY.cfg) {
+    const keyBox = h('input', { type: 'text', readonly: true, value: Sync.makeKey(SY.cfg), hidden: true, style: 'margin-top:8px;font-size:13px', onfocus: e => e.target.select() });
+    let armed = false; const off = h('button', { class: 'btn sm', type: 'button', style: 'color:var(--red)' }, 'Disconnect');
+    off.onclick = async () => { if (!armed) { armed = true; off.textContent = 'Tap again to disconnect'; return; } SY.cfg = null; SY.last = 0; await kv.set('sync', null); setSync('off'); render(); toast('Sync turned off on this phone. Your cloud copy is kept.'); };
+    c.append(h('p', { class: 'small mute', style: 'margin:6px 0 0' }, 'Every check-in, workout and photo is saved to your private repo ', h('b', { style: 'color:var(--ink)' }, SY.cfg.repo), ' and shows up on all your phones.'),
+      h('p', { class: 'small', id: 'syncStatus', style: 'margin:8px 0 0;font-weight:600' }, syncText()),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:10px;gap:8px' },
+        h('button', { class: 'btn sm', type: 'button', onclick: () => syncNow() }, 'Sync now'),
+        h('button', { class: 'btn sm', type: 'button', onclick: async () => { const k = Sync.makeKey(SY.cfg); try { await navigator.clipboard.writeText(k); toast('Sync key copied. Paste it on your other phone.'); } catch { keyBox.hidden = false; keyBox.focus(); toast('Copy the key from the box'); } } }, 'Copy sync key'), off),
+      keyBox, h('p', { class: 'small mute', style: 'margin:10px 0 0' }, 'Add another phone: install Iron Streak there and paste this sync key. Keep the key private: it opens your data repo.'));
+    return;
+  }
+  const repo = h('input', { type: 'text', placeholder: 'naman823-web/iron-streak-data', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+  const tok = h('input', { type: 'password', placeholder: 'GitHub token (github_pat_…)', autocomplete: 'off', style: 'margin-top:8px' });
+  const keyIn = h('input', { type: 'text', placeholder: 'IRONSYNC:…', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+  const b1 = h('button', { class: 'btn go', type: 'button', style: 'margin-top:10px' }, 'Connect & upload my data');
+  b1.onclick = async () => { const r = Sync.cleanRepo(repo.value); if (!r) { msg.style.color = 'var(--red)'; msg.textContent = 'Enter the repo as username/repo-name'; return; } if (tok.value.trim().length < 20) { msg.style.color = 'var(--red)'; msg.textContent = 'Paste your GitHub token'; return; } b1.disabled = true; await connectSync({ repo: r, token: tok.value.trim() }, msg); b1.disabled = false; };
+  const b2 = h('button', { class: 'btn sm', type: 'button', style: 'min-height:46px' }, 'Connect');
+  b2.onclick = async () => { const cfg = Sync.parseKey(keyIn.value); if (!cfg) { msg.style.color = 'var(--red)'; msg.textContent = 'That doesn\'t look like a sync key. It starts with IRONSYNC:'; return; } b2.disabled = true; await connectSync(cfg, msg); b2.disabled = false; };
+  c.append(h('p', { class: 'small mute', style: 'margin:6px 0 10px' }, 'Keep the same streak on two phones and never lose it if a phone is lost. Data goes to a private GitHub repo only you can see.'),
+    h('b', { class: 'small' }, 'Second phone? Paste your sync key'), h('div', { class: 'row', style: 'margin-top:6px' }, keyIn, b2),
+    h('b', { class: 'small', style: 'display:block;margin-top:16px' }, 'First phone: connect your data repo'), h('div', { style: 'margin-top:6px' }, repo, tok), b1, msg,
+    h('details', { style: 'margin-top:12px' }, h('summary', { class: 'small', style: 'font-weight:600;cursor:pointer;min-height:36px' }, 'How to set this up (5 min)'),
+      h('ol', { class: 'small mute', style: 'padding-left:18px;margin:6px 0 0;display:grid;gap:6px' },
+        h('li', null, 'On GitHub tap + → New repository. Name it iron-streak-data, choose Private, tick "Add a README file", then Create.'),
+        h('li', null, 'Profile photo → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.'),
+        h('li', null, 'Name it Iron Streak, choose the longest expiration, Repository access → Only select repositories → iron-streak-data.'),
+        h('li', null, 'Permissions → Repository permissions → Contents → Read and write. Generate and copy the token.'),
+        h('li', null, 'Paste the repo name (username/iron-streak-data) and the token above, then tap Connect.'))));
 }
 
 /* ---------- boot ---------- */
 async function loadAll() {
-  const [set, plan, logs, bw, embs, days] = await Promise.all([kv.get('settings'), kv.get('plan'), kv.get('logs'), kv.get('bw'), kv.get('embs'), DB.entries('days')]);
+  const [set, plan, logs, bw, embs, days, deleted, pmeta, planU, sync] = await Promise.all([kv.get('settings'), kv.get('plan'), kv.get('logs'), kv.get('bw'), kv.get('embs'), DB.entries('days'), kv.get('deleted'), kv.get('pmeta'), kv.get('planU'), kv.get('sync')]);
   S.set = { ...DEF_SET, ...(set || {}) }; S.plan = plan || null; S.logs = logs || {}; S.bw = Array.isArray(bw) ? bw : []; S.embs = embs || {};
   S.days = {}; for (const [k, v] of days) if (v && v.date) S.days[k] = v;
+  S.deleted = deleted || {}; S.planU = planU || 0;
+  if (pmeta) S.pmeta = pmeta; else { S.pmeta = {}; for (const [k] of await DB.entries('photos')) if (S.days[k]) S.pmeta[k] = S.days[k].ts; await kv.set('pmeta', S.pmeta); }
+  if (sync && sync.repo && sync.token) { SY.cfg = { repo: sync.repo, token: sync.token }; SY.last = sync.last || 0; }
 }
 (async () => {
   try { await loadAll(); } catch { toast('Storage is unavailable in this browser mode.'); S.set = { ...DEF_SET, start: key(new Date()) }; }
   if (!S.set.start) { S.set.start = key(new Date()); try { await saveSet(); } catch {} }
-  render();
+  render(); paintSync();
+  const sp = $('#splash'); setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 600); }, 1100);
   if (!S.set.onboarded) onboard();
+  if (SY.cfg) syncNow();
+  addEventListener('online', () => { if (SY.cfg) syncNow(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
   let lastDay = key(new Date());
   setInterval(() => { if (!sheet.classList.contains('on')) { const k = key(new Date()); if (k !== lastDay) { lastDay = k; render(); } else if (curView === 'home') renderHome(compute()); } }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet.classList.contains('on')) render(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!sheet.classList.contains('on')) render(); if (SY.cfg && Date.now() - SY.last > 20000) syncNow(); });
 })();

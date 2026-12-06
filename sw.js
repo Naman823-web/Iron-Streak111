@@ -1,6 +1,6 @@
 // Iron Streak service worker: makes the app installable and work offline.
-const VERSION = 'iron-v1';
-const CORE = ['./', './index.html', './app.js', './ai.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const VERSION = 'iron-v3';
+const CORE = ['./', './index.html', './app.js', './ai.js', './sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const RUNTIME = 'iron-runtime-v1';
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -27,4 +27,5 @@ self.addEventListener('fetch', e => {
     }));
   }
   // huggingface model files: transformers.js caches these itself
+  // api.github.com (cloud sync): always live, never cached
 });

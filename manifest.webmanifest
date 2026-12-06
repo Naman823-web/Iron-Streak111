@@ -1,7 +1,7 @@
 {
   "name": "Iron Streak",
   "short_name": "Iron Streak",
-  "description": "Naman's personal gym streak tracker with AI photo check-ins.",
+  "description": "Personal gym streak tracker with AI photo check-ins. Designed and built by Naman Gajjar.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
