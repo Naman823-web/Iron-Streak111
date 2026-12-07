@@ -641,7 +641,14 @@ $('#bwAdd').onclick = async () => {
   const tk = key(new Date()); S.bw = S.bw.filter(x => x.d !== tk).concat({ d: tk, kg: Math.round(v * 10) / 10, u: Date.now() }).sort((a, b) => a.d < b.d ? -1 : 1);
   await kv.set('bw', S.bw); markDirty(); $('#bwIn').value = ''; toast('Weight logged'); render();
 };
-addEventListener('resize', () => { if (curView === 'stats') drawBW(); if (curView === 'body') renderBody(compute()); });
+// Only redraw charts when the screen WIDTH changes (rotation). The phone keyboard only changes the height,
+// and redrawing then would replace the box you're typing in and close the keyboard.
+let lastW = innerWidth;
+const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+let needRender = false;
+function safeRender() { if (typing()) { needRender = true; return; } render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (needRender && !typing()) { needRender = false; render(); } }, 250));
+addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 2) return; lastW = innerWidth; if (typing()) return; if (curView === 'stats') drawBW(); });
 
 /* ---------- trophies ---------- */
 function renderTrophies(s) {
@@ -1249,7 +1256,7 @@ async function syncNow() {
       const root = await Sync.list(SY.cfg, '');
       const f = root.find(x => x.name === 'data.json');
       let R = null; if (f) { const j = await Sync.readJSON(SY.cfg, 'data.json'); R = j && j.data; }
-      if (await mergeRemote(R)) render();
+      if (await mergeRemote(R)) safeRender();
       const mine = payload();
       if (R && stable(mine) === stable(R)) { done = true; break; }
       done = await Sync.writeJSON(SY.cfg, 'data.json', { app: 'iron-streak', by: 'Naman Gajjar', v: 1, at: new Date().toISOString(), data: mine }, f && f.sha);
@@ -1273,7 +1280,7 @@ async function syncPhotos() {
     else { const b = await Sync.readBlob(SY.cfg, 'photos/' + name); if (b) { await DB.put('photos', k, b); S.pmeta[k] = ts; await kv.set('pmeta', S.pmeta); const old = photoURL.get(k); if (old) URL.revokeObjectURL(old); photoURL.delete(k); } }
   }
   for (const [name, sha] of remote) if (!want.has(name)) await Sync.remove(SY.cfg, 'photos/' + name, sha);
-  if (jobs.some(j => j[0] === 'down')) render();
+  if (jobs.some(j => j[0] === 'down')) safeRender();
 }
 async function connectSync(cfg, msg) {
   msg.style.color = 'var(--mute)'; msg.textContent = 'Checking your repo…';
@@ -1341,6 +1348,6 @@ async function loadAll() {
   addEventListener('online', () => { if (SY.cfg) syncNow(); });
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
   let lastDay = key(new Date());
-  setInterval(() => { if (!sheet.classList.contains('on')) { const k = key(new Date()); if (k !== lastDay) { lastDay = k; render(); } else if (curView === 'home') renderHome(compute()); } }, 60000);
+  setInterval(() => { if (!sheet.classList.contains('on')) { const k = key(new Date()); if (k !== lastDay) { lastDay = k; safeRender(); } else if (curView === 'home') renderHome(compute()); } }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (!sheet.classList.contains('on')) render(); if (SY.cfg && Date.now() - SY.last > 20000) syncNow(); });
 })();
