@@ -447,7 +447,7 @@ function renderTrain(s) {
   const list = h('div', { style: 'margin-top:6px' });
   for (const [name, setsStr] of plan) {
     const rr = repRange(setsStr), store = log.ex[name] && Array.isArray(log.ex[name].sets) ? log.ex[name] : { sets: exSets(log.ex[name]) };
-    const c = coach(name, setsStr, k, recov, dl.active), nSets = Math.max(dl.active ? 2 : rr.n, store.sets.length);
+    const c = coach(name, setsStr, k, recov, dl.active), nSets = store.n > 0 ? store.n : Math.max(dl.active ? 2 : rr.n, store.sets.length);
     totalSets += nSets; const doneN = store.sets.filter(x => x.d).length; doneSets += Math.min(doneN, nSets);
     const pb = prev[name], allDone = doneN >= nSets;
     const head = h('div', { class: 'row between', style: 'gap:8px;align-items:flex-start' }, h('div', null, h('div', { class: 'n' + (allDone ? ' done' : '') }, name), h('div', { class: 'm' }, setsStr, pb ? h('span', { class: 'pr' }, ' · best ' + pb.kg + ' kg · 1RM ' + Math.round(pb.e1) + ' kg') : null)), h('span', { class: 'ctag ' + c.tag.replace(/\s/g, '').toLowerCase() }, c.tag));
@@ -473,8 +473,15 @@ function renderTrain(s) {
       };
       rows.append(h('div', { class: 'setrow' + (st.d ? ' done' : '') }, h('span', { class: 'sn' }, String(i + 1)), kgI, h('span', { class: 'x' }, '×'), rI, ck));
     }
-    const addB = h('button', { class: 'linkb', type: 'button', onclick: async () => { const sv = exStore(log, name); while (sv.sets.length < nSets) sv.sets.push({ kg: 0, r: 0, d: false }); sv.sets.push({ kg: 0, r: 0, d: false }); await saveLogs(k); renderTrain(compute()); } }, '+ Add set');
-    list.append(h('div', { class: 'exc' }, head, tip, h('div', { class: 'setshead' }, h('span', null, 'Set'), h('span', null, 'kg'), h('span'), h('span', null, 'Reps'), h('span')), rows, addB));
+    const addB = h('button', { class: 'linkb', type: 'button', onclick: async () => { const sv = exStore(log, name); sv.n = nSets + 1; await saveLogs(k); renderTrain(compute()); } }, '+ Add set');
+    let rmArmed = false;
+    const rmB = nSets > 1 ? h('button', { class: 'linkb', type: 'button', style: 'color:var(--red)' }, '− Remove set') : null;
+    if (rmB) rmB.onclick = async () => {
+      const lastSet = exStore(log, name).sets[nSets - 1];
+      if (lastSet && (lastSet.d || lastSet.kg || lastSet.r) && !rmArmed) { rmArmed = true; rmB.textContent = 'Tap again: set ' + nSets + ' has data'; return; }
+      const sv = exStore(log, name); sv.n = nSets - 1; sv.sets = sv.sets.slice(0, sv.n); await saveLogs(k); renderTrain(compute()); toast('Set ' + nSets + ' removed');
+    };
+    list.append(h('div', { class: 'exc' }, head, tip, h('div', { class: 'setshead' }, h('span', null, 'Set'), h('span', null, 'kg'), h('span'), h('span', null, 'Reps'), h('span')), rows, h('div', { class: 'row between' }, addB, rmB)));
   }
   const bar = h('i', { style: `width:${totalSets ? Math.round(doneSets / totalSets * 100) : 0}%` });
   card.append(h('div', { class: 'row between', style: 'margin-top:14px' }, h('b', null, 'Today\'s session'), h('span', { class: 'mute small' }, doneSets + ' / ' + totalSets + ' sets · ' + fmtKg(ds.vol))), h('div', { class: 'prog' }, bar), list);
@@ -992,6 +999,9 @@ function renderThemeCard(s) {
 
 /* ---------- body tab ---------- */
 const FOODS = [['Whey scoop', 24], ['2 eggs', 12], ['Chicken 100 g', 31], ['Paneer 100 g', 18], ['Soya chunks 50 g', 26], ['Dal bowl', 9], ['Milk glass', 8], ['Curd bowl', 6], ['Peanut butter 2 tbsp', 8]];
+let editFoods = false;
+const myFoods = () => Array.isArray(S.set.foods) ? S.set.foods.filter(f => Array.isArray(f) && typeof f[0] === 'string' && Number(f[1]) > 0) : FOODS;
+const saveFoods = async list => { S.set.foods = list; touchSet(); await saveSet(); };
 const SORE = ['None', 'Light', 'Moderate', 'Sore', 'Very sore'];
 let editRec = false;
 const ringSvg = (frac, col) => { const C = 2 * Math.PI * 46; return `<svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="46" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle cx="55" cy="55" r="46" fill="none" stroke="${col || 'url(#rg)'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(Math.max(0, Math.min(1, frac)) * C).toFixed(1)} 999" transform="rotate(-90 55 55)"/></svg>`; };
@@ -1015,14 +1025,29 @@ function renderBody(s) {
   // protein
   const pc = $('#protCard'), goal = proteinGoal(), p = S.protein[tk] || { g: 0, items: [] }, pg = Math.round(Number(p.g) || 0);
   const addP = async (n, g) => { const cur = S.protein[tk] || { g: 0, items: [] }; cur.items = (cur.items || []).concat({ n: String(n).slice(0, 40), g: Number(g), t: Date.now() }); cur.g = cur.items.reduce((a, b) => a + (Number(b.g) || 0), 0); cur.u = Date.now(); S.protein[tk] = cur; await kv.set('protein', S.protein); markDirty(); buzz(10); const was = pg < goal; render(); if (was && cur.g >= goal) { toast('Protein goal hit! ' + Math.round(cur.g) + ' g'); confetti(70); } };
-  const cust = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '200', placeholder: 'Other (g)' });
+  const nameIn = h('input', { type: 'text', maxlength: 30, placeholder: 'Food, e.g. Oats 50 g', autocomplete: 'off', enterkeyhint: 'next', 'aria-label': 'Food name' });
+  const gIn = h('input', { type: 'number', inputmode: 'decimal', step: '0.5', min: '0.5', max: '200', placeholder: 'Protein g', enterkeyhint: 'done', 'aria-label': 'Protein in grams', style: 'max-width:130px' });
+  const keep = h('input', { type: 'checkbox', id: 'keepFood', checked: true }), ferr = h('p', { class: 'small', style: 'color:var(--red);margin:6px 0 0;min-height:1.2em' });
+  const addCustom = async () => {
+    const n = nameIn.value.trim().slice(0, 30), g = Math.round(Number(gIn.value) * 2) / 2;
+    if (!(g > 0 && g <= 200)) { ferr.textContent = 'Enter the protein in grams, e.g. 12.'; gIn.focus(); return; }
+    if (keep.checked && n) await saveFoods(myFoods().filter(f => f[0].toLowerCase() !== n.toLowerCase()).concat([[n, g]]));
+    await addP(n || 'Other', g); toast('Added ' + (n || 'Other') + ' · ' + g + ' g');
+  };
+  nameIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); gIn.focus(); } };
+  gIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } };
+  const foods = myFoods();
+  const chips = h('div', { class: 'foods' + (editFoods ? ' editing' : '') }, ...foods.map(([n, g], i) => h('button', { type: 'button', 'aria-label': (editFoods ? 'Remove ' : 'Add ') + n, onclick: async () => { if (editFoods) { const l = foods.slice(); l.splice(i, 1); await saveFoods(l); render(); toast(n + ' removed from quick add'); } else addP(n, g); } }, editFoods ? h('span', { class: 'rmx' }, '× ') : null, n + ' ', h('b', null, '+' + g))));
+  if (!foods.length) chips.append(h('span', { class: 'small mute' }, 'No quick-add foods. Add your own below.'));
   pc.replaceChildren(h('h3', { style: 'font-size:16px' }, 'Protein today'),
     h('div', { class: 'ringbox', style: 'margin-top:10px' }, h('div', { style: 'position:relative;flex:none' }, h('div', { html: ringSvg(pg / goal) }), h('div', { style: 'position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1.1' }, h('div', null, h('b', { style: 'font-family:var(--disp);font-size:24px;display:block' }, String(pg)), h('span', { class: 'small mute' }, 'of ' + goal + ' g')))),
       h('div', null, h('b', null, pg >= goal ? 'Goal hit. Growth mode on.' : (goal - pg) + ' g to go'), h('p', { class: 'small mute', style: 'margin:4px 0 0' }, S.set.pGoal > 0 ? 'Your custom goal.' : 'Goal = 1.8 g per kg of body weight' + (S.bw.length ? ' (' + S.bw.at(-1).kg + ' kg).' : '. Log your weight in Stats for a personal goal.')), h('button', { class: 'linkb', type: 'button', onclick: () => prompt2('Daily protein goal (g)', S.set.pGoal || goal) }, 'Change goal'))),
-    h('div', { class: 'foods' }, ...FOODS.map(([n, g]) => h('button', { type: 'button', onclick: () => addP(n, g) }, n + ' ', h('b', null, '+' + g)))),
-    h('div', { class: 'row', style: 'margin-top:10px' }, cust, h('button', { class: 'btn sm', type: 'button', style: 'min-height:46px', onclick: () => { const g = Number(cust.value); if (g > 0 && g <= 200) addP('Other', g); else toast('Enter grams of protein'); } }, 'Add')));
+    h('div', { class: 'row between', style: 'margin-top:14px' }, h('b', { class: 'small' }, editFoods ? 'Tap a food to remove it' : 'Quick add'), h('div', { class: 'row', style: 'gap:14px' }, editFoods && Array.isArray(S.set.foods) ? h('button', { class: 'linkb', type: 'button', onclick: async () => { S.set.foods = null; touchSet(); await saveSet(); render(); toast('Default foods restored'); } }, 'Restore defaults') : null, h('button', { class: 'linkb', type: 'button', onclick: () => { editFoods = !editFoods; render(); } }, editFoods ? 'Done' : 'Edit list'))),
+    chips,
+    h('div', { class: 'addfood' }, h('b', { class: 'small' }, 'Add your own food'), h('div', { class: 'row', style: 'margin-top:8px;gap:8px' }, nameIn, gIn),
+      h('label', { class: 'small mute chkl', for: 'keepFood' }, keep, 'Save it as a quick-add button'), h('button', { class: 'btn go', type: 'button', style: 'margin-top:10px;min-height:48px', onclick: addCustom }, 'Add to today'), ferr));
   const its = (p.items || []).filter(x => x && typeof x === 'object');
-  if (its.length) pc.append(h('div', { class: 'items' }, ...its.map((it, i) => h('div', null, h('span', null, String(it.n || 'Food')), h('span', null, h('b', null, (Number(it.g) || 0) + ' g'), h('button', { type: 'button', 'aria-label': 'Remove', onclick: async () => { const cur = S.protein[tk]; cur.items.splice(i, 1); cur.g = cur.items.reduce((a, b) => a + (Number(b.g) || 0), 0); cur.u = Date.now(); await kv.set('protein', S.protein); markDirty(); render(); } }, '×'))))));
+  if (its.length) pc.append(h('div', { class: 'items' }, ...its.map((it, i) => h('div', null, h('span', null, String(it.n || 'Food')), h('span', null, h('b', null, (Number(it.g) || 0) + ' g'), h('button', { type: 'button', 'aria-label': 'Remove ' + String(it.n || 'food') + ' from today', onclick: async () => { const cur = S.protein[tk]; cur.items.splice(i, 1); cur.g = cur.items.reduce((a, b) => a + (Number(b.g) || 0), 0); cur.u = Date.now(); await kv.set('protein', S.protein); markDirty(); render(); } }, '×'))))));
   const w7 = h('div', { class: 'wk7' }); for (let i = 6; i >= 0; i--) { const k = key(add(s.now, -i)), v = S.protein[k] ? Number(S.protein[k].g) || 0 : 0; w7.append(h('div', null, h('i', { class: v ? '' : 'off', style: `height:${v ? Math.max(6, Math.min(100, v / goal * 100)) : 4}%` }), DN[parse(k).getDay()][0])); }
   pc.append(w7);
   // progress photos
@@ -1179,7 +1204,7 @@ function paintSync() {
   const st = document.getElementById('syncStatus'); if (st) st.textContent = syncText();
 }
 const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
-const payload = () => ({ days: S.days, deleted: S.deleted, logs: S.logs, bw: S.bw, embs: S.embs, plan: S.plan || {}, planU: S.planU || 0, set: { name: S.set.name, excuseLimit: S.set.excuseLimit, reminder: S.set.reminder, strict: S.set.strict, start: S.set.start, gym: S.set.gym || null, lock: !!S.set.lock, liveCam: S.set.liveCam !== false, voice: S.set.voice !== false, theme: S.set.theme || 'ember', pGoal: S.set.pGoal || 0, restSec: S.set.restSec || 90, deloadWeek: S.set.deloadWeek || null, deloadSnooze: S.set.deloadSnooze || null, u: S.set.u || 0 }, protein: S.protein, rec: S.rec, meas: S.meas });
+const payload = () => ({ days: S.days, deleted: S.deleted, logs: S.logs, bw: S.bw, embs: S.embs, plan: S.plan || {}, planU: S.planU || 0, set: { name: S.set.name, excuseLimit: S.set.excuseLimit, reminder: S.set.reminder, strict: S.set.strict, start: S.set.start, gym: S.set.gym || null, lock: !!S.set.lock, liveCam: S.set.liveCam !== false, voice: S.set.voice !== false, theme: S.set.theme || 'ember', pGoal: S.set.pGoal || 0, restSec: S.set.restSec || 90, foods: Array.isArray(S.set.foods) ? S.set.foods : null, deloadWeek: S.set.deloadWeek || null, deloadSnooze: S.set.deloadSnooze || null, u: S.set.u || 0 }, protein: S.protein, rec: S.rec, meas: S.meas });
 const DK = /^\d{4}-\d\d-\d\d$/;
 async function mergeRemote(R) {
   if (!R || typeof R !== 'object') return false;
@@ -1204,6 +1229,7 @@ async function mergeRemote(R) {
     const g = rs.gym; S.set.gym = g && typeof g === 'object' && isFinite(g.lat) && isFinite(g.lng) && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180 ? { lat: +g.lat, lng: +g.lng, acc: +g.acc || 0, at: +g.at || 0 } : null;
     for (const b of ['lock', 'liveCam', 'voice']) if (typeof rs[b] === 'boolean') S.set[b] = rs[b];
     if (THEMES.some(t => t.id === rs.theme)) S.set.theme = rs.theme; if (typeof rs.pGoal === 'number' && rs.pGoal >= 0 && rs.pGoal <= 400) S.set.pGoal = rs.pGoal; if ([60, 90, 120, 180].includes(rs.restSec)) S.set.restSec = rs.restSec;
+    if (rs.foods === null) S.set.foods = null; else if (Array.isArray(rs.foods) && rs.foods.length <= 60) S.set.foods = rs.foods.filter(f => Array.isArray(f) && typeof f[0] === 'string' && Number(f[1]) > 0).map(f => [f[0].slice(0, 30), Math.min(200, Number(f[1]))]);
     for (const f of ['deloadWeek', 'deloadSnooze']) S.set[f] = typeof rs[f] === 'string' && DK.test(rs[f]) ? rs[f] : null;
     S.set.u = rs.u; changed = true; }
   else if (typeof rs.start === 'string' && DK.test(rs.start) && rs.start < (S.set.start || '9999') && !(S.set.reset > (rs.u || 0))) { S.set.start = rs.start; changed = true; }
