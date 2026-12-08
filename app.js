@@ -52,13 +52,29 @@ const kv = { get: k => DB.get('kv', k), set: (k, v) => DB.put('kv', k, v) };
 /* ---------- program data ---------- */
 const SESSION = ['Rest', 'Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B'];
 const DEFAULT_PLAN = {
-  'Push A': [['Barbell Bench Press', '4 × 6–8'], ['Overhead Press', '3 × 8–10'], ['Incline Dumbbell Press', '3 × 8–12'], ['Cable Fly', '3 × 12–15'], ['Lateral Raise', '4 × 12–15'], ['Triceps Pushdown', '3 × 10–12'], ['Overhead Triceps Extension', '3 × 10–12']],
-  'Pull A': [['Deadlift', '3 × 5'], ['Lat Pulldown', '4 × 8–12'], ['Seated Cable Row', '3 × 10–12'], ['Face Pull', '3 × 15'], ['Barbell Curl', '3 × 8–10'], ['Hammer Curl', '3 × 10–12']],
-  'Legs A': [['Back Squat', '4 × 6–8'], ['Romanian Deadlift', '3 × 8–10'], ['Leg Press', '3 × 10–12'], ['Lying Leg Curl', '3 × 10–12'], ['Standing Calf Raise', '4 × 12–15'], ['Hanging Leg Raise', '3 × 12']],
-  'Push B': [['Incline Barbell Press', '4 × 6–8'], ['Seated Dumbbell Shoulder Press', '3 × 8–10'], ['Weighted Dips', '3 × 8–10'], ['Pec Deck', '3 × 12–15'], ['Cable Lateral Raise', '4 × 12–15'], ['Skull Crushers', '3 × 10–12']],
-  'Pull B': [['Pull-Ups', '4 × 6–10'], ['Barbell Row', '4 × 6–8'], ['Single-Arm Dumbbell Row', '3 × 10–12'], ['Rear Delt Fly', '3 × 12–15'], ['Incline Dumbbell Curl', '3 × 10–12'], ['Preacher Curl', '3 × 10–12']],
-  'Legs B': [['Hack Squat', '4 × 8–10'], ['Bulgarian Split Squat', '3 × 8–10'], ['Hip Thrust', '3 × 8–12'], ['Seated Leg Curl', '3 × 10–12'], ['Leg Extension', '3 × 12–15'], ['Seated Calf Raise', '4 × 12–15']]
+  'Push A': [['Barbell Bench Press', '4 × 6–8'], ['Overhead Press', '3 × 8–10'], ['Incline Dumbbell Press', '3 × 8–12'], ['Cable Fly', '3 × 12–15'], ['Lateral Raise', '4 × 12–15'], ['Triceps Pushdown', '3 × 10–12'], ['Overhead Triceps Extension', '3 × 10–12'],
+    ['Chest Press (Machine)', '3 × 10–12'], ['Chest Fly (Machine)', '3 × 10–15'], ['Shoulder Press (Machine/DB)', '3 × 10–12']],
+  'Pull A': [['Deadlift', '3 × 5'], ['Lat Pulldown', '4 × 8–12'], ['Seated Cable Row', '3 × 10–12'], ['Face Pull', '3 × 15'], ['Barbell Curl', '3 × 8–10'], ['Hammer Curl', '3 × 10–12'],
+    ['Dumbbell Bicep Curl', '3 × 12'], ['Wrist Curl', '3 × 12–15'], ['Reverse Wrist Curl', '3 × 12–15']],
+  'Legs A': [['Back Squat', '4 × 6–8'], ['Romanian Deadlift', '3 × 8–10'], ['Leg Press', '3 × 10–12'], ['Lying Leg Curl', '3 × 10–12'], ['Standing Calf Raise', '4 × 12–15'], ['Hanging Leg Raise', '3 × 12'],
+    ['Goblet Squat', '3 × 15'], ['Leg Extension', '3 × 12'], ['Seated Calf Raise', '3 × 15–20'], ['Plank', '3 × 30–45 sec'], ['Machine Crunches', '3 × 12–15'], ['Russian Twists', '3 × 20 (10/side)'], ['Pallof Press', '3 × 12–15 /side']],
+  'Push B': [['Incline Barbell Press', '4 × 6–8'], ['Seated Dumbbell Shoulder Press', '3 × 8–10'], ['Weighted Dips', '3 × 8–10'], ['Pec Deck', '3 × 12–15'], ['Cable Lateral Raise', '4 × 12–15'], ['Skull Crushers', '3 × 10–12'],
+    ['Flat Dumbbell Press', '3 × 10–12 · after 1 month'], ['Chest Press (Machine)', '3 × 10–12'], ['Push-Ups', '3 × 10–15'], ['Lateral Raise', '3 × 12–15'], ['Triceps Dip (Machine)', '3 × 8–12 · after 1 month'], ['Triceps Pushdown', '3 × 12–15']],
+  'Pull B': [['Pull-Ups', '4 × 6–10'], ['Barbell Row', '4 × 6–8'], ['Single-Arm Dumbbell Row', '3 × 10–12'], ['Rear Delt Fly', '3 × 12–15'], ['Incline Dumbbell Curl', '3 × 10–12'], ['Preacher Curl', '3 × 10–12'],
+    ['Assisted Pull-Up', '3 × 5–8'], ['Chest Supported Row', '3 × 12'], ['Straight Arm Pulldown', '3 × 12 · after 1 month'], ['Reverse Pec Deck', '3 × 12'], ['Back Extension', '3 × 12–15'], ['Hammer Curl', '3 × 12'], ['Hammer Wrist Curl', '3 × 12–15'], ["Farmer's Carry", '3 × 30–45 sec · after 1 month']],
+  'Legs B': [['Hack Squat', '4 × 8–10'], ['Bulgarian Split Squat', '3 × 8–10'], ['Hip Thrust', '3 × 8–12'], ['Seated Leg Curl', '3 × 10–12'], ['Leg Extension', '3 × 12–15'], ['Seated Calf Raise', '4 × 12–15'],
+    ['Leg Press', '3 × 12–15'], ['Walking Lunges', '3 × 12 /leg'], ['Standing Calf Raise', '3 × 15–20 · after 1 month'], ['Leg Raise', '3 × 12–15'], ['Bicycle Crunches', '3 × 15–20 /side · after 1 month'], ['Hanging Knee Raise', '3 × 12–15 · after 1 month'], ['Machine Crunches', '3 × 12–15'],
+    ['Treadmill', '1 × 20 min'], ['Stationary Bike', '1 × 20 min'], ['Plank', '2 × 60 sec'], ['Pushup Plank', '2 × 60 sec']]
 };
+const unitOf = str => /\bmin\b/i.test(str || '') ? 'min' : /\bsec\b/i.test(str || '') ? 'sec' : 'reps';
+const isBodyweight = n => /push-?up|plank|pull-?up|chin|back extension|leg raise|knee raise|crunch|bicycle|russian|treadmill|bike|lunge/i.test(n) && !/machine|assisted|weighted/i.test(n);
+const tcache = new Map(); let tcU = -1;
+function isTimed(n) {
+  if (tcU !== S.planU) { tcache.clear(); tcU = S.planU; }
+  if (tcache.has(n)) return tcache.get(n);
+  let r = false; for (const src of [S.plan || {}, DEFAULT_PLAN]) for (const d in src) { const rows = src[d]; if (Array.isArray(rows)) for (const x of rows) if (Array.isArray(x) && x[0] === n && unitOf(x[1]) !== 'reps') r = true; }
+  tcache.set(n, r); return r;
+}
 const RANKS = [
   { n: 0, name: 'Rookie', c: ['#8a8a90', '#3a3a40'] }, { n: 3, name: 'Bronze', c: ['#f0b27a', '#8a4f24'] },
   { n: 6, name: 'Silver', c: ['#ffffff', '#8d96a3'] }, { n: 12, name: 'Gold', c: ['#ffe58f', '#c98a12'] },
@@ -129,7 +145,7 @@ function bests(beforeKey) {
     const ex = (S.logs[k] && S.logs[k].ex) || {};
     for (const n in ex) {
       let topKg = 0, topE = 0;
-      for (const x of exSets(ex[n])) { if (!(x.kg > 0)) continue; const e = e1rm(x.kg, x.r); if (x.kg > topKg) topKg = x.kg; if (e > topE) topE = e; }
+      const tm = isTimed(n); for (const x of exSets(ex[n])) { if (!(x.kg > 0)) continue; const e = tm ? x.kg : e1rm(x.kg, x.r); if (x.kg > topKg) topKg = x.kg; if (e > topE) topE = e; }
       if (!topKg) continue;
       if (!b[n]) b[n] = { kg: topKg, e1: topE, date: k };
       else { if (topE > b[n].e1 + .01) { prCount++; prLog.push({ k, n, e1: topE }); b[n].e1 = topE; b[n].date = k; } if (topKg > b[n].kg) b[n].kg = topKg; }
@@ -139,17 +155,18 @@ function bests(beforeKey) {
 }
 function dayStats(k) {
   const L = S.logs[k] || {}, ex = L.ex || {}; let vol = 0, sets = 0;
-  for (const n in ex) for (const x of exSets(ex[n])) { if (x.r > 0 && (x.kg > 0 || x.d)) sets++; if (x.kg > 0 && x.r > 0) vol += x.kg * x.r; }
+  for (const n in ex) { const tm = isTimed(n); for (const x of exSets(ex[n])) { if (x.r > 0 && (x.kg > 0 || x.d)) sets++; if (!tm && x.kg > 0 && x.r > 0) vol += x.kg * x.r; } }
   const e = S.days[k], start = L.start || (e && e.status === 'gym' ? e.ts : 0);
   const dur = L.end && start && L.end > start ? Math.min(L.end - start, 5 * 3600e3) : 0;
   return { vol, sets, dur, start, end: L.end || 0 };
 }
 const MUSCLES = { chest: 'Chest', shoulders: 'Shoulders', rear: 'Rear delts', back: 'Back & lats', traps: 'Traps', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', lowerback: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
 const MRULES = [
-  [/romanian|rdl|stiff[- ]?leg|good morning/i, { hamstrings: 1, glutes: .5, lowerback: .5 }], [/leg curl|hamstring/i, { hamstrings: 1 }], [/leg extension/i, { quads: 1 }],
+  [/romanian|rdl|stiff[- ]?leg|good morning/i, { hamstrings: 1, glutes: .5, lowerback: .5 }], [/back extension|hyperextension/i, { lowerback: 1, glutes: .5 }],
+  [/plank|crunch|twist|pallof|leg raise|knee raise|sit[- ]?up|ab wheel/i, { abs: 1 }], [/treadmill|stationary bike|cycling/i, {}], [/leg curl|hamstring/i, { hamstrings: 1 }], [/leg extension/i, { quads: 1 }],
   [/hip thrust|glute/i, { glutes: 1, hamstrings: .5 }], [/calf/i, { calves: 1 }], [/squat|leg press|hack|lunge|step[- ]?up/i, { quads: 1, glutes: .5 }],
-  [/deadlift/i, { lowerback: 1, glutes: .5, hamstrings: .5, back: .5, traps: .5 }], [/face pull|rear delt|reverse fly/i, { rear: 1, traps: .5 }], [/shrug/i, { traps: 1 }],
-  [/lateral raise|upright row/i, { shoulders: 1 }], [/pushdown|triceps|skull|french|kickback|close[- ]?grip/i, { triceps: 1 }], [/hammer/i, { biceps: 1, forearms: .5 }],
+  [/deadlift/i, { lowerback: 1, glutes: .5, hamstrings: .5, back: .5, traps: .5 }], [/face pull|rear delt|reverse fly|reverse pec/i, { rear: 1, traps: .5 }], [/shrug/i, { traps: 1 }],
+  [/lateral raise|upright row/i, { shoulders: 1 }], [/pushdown|triceps|skull|french|kickback|close[- ]?grip/i, { triceps: 1 }], [/wrist|forearm/i, { forearms: 1 }], [/farmer/i, { forearms: 1, traps: .5 }], [/hammer/i, { biceps: 1, forearms: .5 }],
   [/curl/i, { biceps: 1 }], [/overhead|shoulder press|military|arnold/i, { shoulders: 1, triceps: .5 }], [/fly|pec deck|crossover/i, { chest: 1 }], [/dip/i, { chest: 1, triceps: .5 }],
   [/row|pulldown|pull[- ]?up|chin[- ]?up|lat |straight[- ]?arm/i, { back: 1, biceps: .5 }], [/bench|chest|incline|decline|push[- ]?up|press/i, { chest: 1, triceps: .5, shoulders: .5 }],
   [/crunch|leg raise|plank|sit[- ]?up|ab wheel|\babs?\b/i, { abs: 1 }], [/wrist|forearm|farmer/i, { forearms: 1 }]];
@@ -385,7 +402,7 @@ const fmtDur = ms => { const t = Math.max(0, Math.floor(ms / 1000)), hh = Math.f
 const fmtKg = v => (Math.round(v * 10) / 10).toLocaleString() + ' kg';
 function repRange(str) { const m = String(str || '').match(/(\d+)\s*[×x*]\s*(\d+)(?:\s*[–\-]\s*(\d+))?/); return m ? { n: +m[1], lo: +m[2], hi: +(m[3] || m[2]) } : { n: 3, lo: 8, hi: 12 }; }
 function lastSession(name, beforeK) {
-  for (const k of Object.keys(S.logs).filter(x => x < beforeK).sort().reverse()) { const ss = exSets(S.logs[k] && S.logs[k].ex && S.logs[k].ex[name]).filter(x => x.kg > 0 && x.r > 0); if (ss.length) return { k, sets: ss }; }
+  for (const k of Object.keys(S.logs).filter(x => x < beforeK).sort().reverse()) { const ss = exSets(S.logs[k] && S.logs[k].ex && S.logs[k].ex[name]).filter(x => x.r > 0); if (ss.length) return { k, sets: ss }; }
   return null;
 }
 const stepFor = kg => kg >= 40 ? 2.5 : kg >= 10 ? 2 : 1;
@@ -404,19 +421,23 @@ function deloadState(s) {
   return { active: false, hard, due: hard >= 6 && !snoozed };
 }
 function coach(name, setsStr, k, recov, deload) {
-  const rr = repRange(setsStr), last = lastSession(name, k);
-  if (!last) return { text: 'First time logging this: pick a weight you can lift for ' + rr.lo + (rr.hi !== rr.lo ? '–' + rr.hi : '') + ' clean reps.', kg: null, reps: rr.lo, tag: 'New' };
-  const top = Math.max(...last.sets.map(x => x.kg)), work = last.sets.filter(x => x.kg === top), reps = work.map(x => x.r);
-  const lastTxt = 'Last time (' + fmtDay(last.k) + '): ' + top + ' kg × ' + reps.join(', ');
-  if (deload) { const d = Math.max(stepFor(top), roundTo(top * .6, stepFor(top))); return { text: lastTxt + '. Deload week: ' + d + ' kg for 2 easy sets.', kg: d, reps: rr.lo, tag: 'Deload' }; }
+  const rr = repRange(setsStr), u = unitOf(setsStr), last = lastSession(name, k), assisted = /assisted/i.test(name);
+  const rng = rr.lo + (rr.hi !== rr.lo ? '–' + rr.hi : '') + ' ' + u;
+  if (!last) return { text: assisted ? 'First time: pick an assist weight that lets you do ' + rng + ' with control. Less assist = stronger.' : u === 'reps' ? (isBodyweight(name) ? 'First time logging this: do ' + rng + ' with clean form. Leave kg empty for bodyweight.' : 'First time logging this: pick a weight you can lift for ' + rng + ' with clean form.') : 'First time logging this: aim for ' + rng + ' per set.', kg: null, reps: rr.lo, tag: 'New' };
+  const kgs = last.sets.map(x => x.kg), top = assisted ? Math.min(...kgs) : Math.max(...kgs), work = last.sets.filter(x => x.kg === top), reps = work.map(x => x.r), bw = top <= 0;
+  const lastTxt = 'Last time (' + fmtDay(last.k) + '): ' + (bw ? '' : top + ' kg' + (assisted ? ' assist' : '') + ' × ') + reps.join(', ') + (u === 'reps' ? '' : ' ' + u);
+  const stay = bw ? '' : 'stay at ' + top + ' kg' + (assisted ? ' assist' : '') + ' and ', cap = x => x[0].toUpperCase() + x.slice(1), keep = bw ? null : top;
+  if (deload) { if (bw || assisted || u !== 'reps') return { text: lastTxt + '. Deload week: 2 easy sets, stop well before failure.', kg: keep, reps: rr.lo, tag: 'Deload' }; const d = Math.max(stepFor(top), roundTo(top * .6, stepFor(top))); return { text: lastTxt + '. Deload week: ' + d + ' kg for 2 easy sets.', kg: d, reps: rr.lo, tag: 'Deload' }; }
   const allTop = work.length >= Math.min(rr.n, last.sets.length) && reps.every(r => r >= rr.hi);
   if (allTop) {
-    if (recov != null && recov < 50) return { text: lastTxt + '. You earned a jump, but recovery is low: repeat ' + top + ' kg today.', kg: top, reps: rr.hi, tag: 'Hold' };
-    const nk = Math.round((top + stepFor(top)) * 100) / 100; return { text: lastTxt + '. You hit ' + rr.hi + ' on every set → try ' + nk + ' kg today.', kg: nk, reps: rr.lo, tag: 'Go up' };
+    if (recov != null && recov < 50) return { text: lastTxt + '. You earned a step up, but recovery is low: repeat the same today.', kg: keep, reps: rr.hi, tag: 'Hold' };
+    if (assisted) { const nk = Math.max(0, Math.round((top - stepFor(top)) * 100) / 100); return { text: lastTxt + '. You hit ' + rr.hi + ' on every set → use less assist: ' + nk + ' kg today.', kg: nk, reps: rr.lo, tag: 'Go up' }; }
+    if (bw) { const more = u === 'reps' ? 2 : u === 'sec' ? 10 : 2; return { text: lastTxt + '. You hit ' + rr.hi + ' ' + u + ' on every set → go for ' + (rr.hi + more) + ' ' + u + (u === 'reps' ? ', or hold a light dumbbell' : '') + ' today.', kg: null, reps: rr.hi + more, tag: 'Go up' }; }
+    const nk = Math.round((top + stepFor(top)) * 100) / 100; return { text: lastTxt + '. You hit ' + rr.hi + ' ' + u + ' on every set → try ' + nk + ' kg today.', kg: nk, reps: rr.lo, tag: 'Go up' };
   }
-  if (reps.some(r => r < rr.lo - 1)) return { text: lastTxt + '. That was heavy: stay at ' + top + ' kg and aim for ' + rr.lo + '+ reps on every set.', kg: top, reps: rr.lo, tag: 'Hold' };
-  const tgt = Math.min(rr.hi, Math.min(...reps) + 1);
-  return { text: lastTxt + '. Stay at ' + top + ' kg and add a rep: aim for ' + tgt + ' on every set.', kg: top, reps: tgt, tag: 'Add reps' };
+  if (reps.some(r => r < rr.lo - 1)) return { text: lastTxt + (u === 'reps' ? '. That was tough: ' + stay + 'aim for ' : '. Keep building: ' + stay + 'work up to ') + rr.lo + '+ ' + u + ' on every set.', kg: keep, reps: rr.lo, tag: 'Hold' };
+  const tgt = Math.min(rr.hi, Math.min(...reps) + (u === 'sec' ? 5 : 1));
+  return { text: lastTxt + '. ' + cap(stay + (u === 'reps' ? 'add a rep: aim for ' : 'go a bit longer: aim for ') + tgt + ' ' + u + ' on every set.'), kg: keep, reps: tgt, tag: u === 'reps' ? 'Add reps' : 'Add time' };
 }
 function exStore(log, name) { const v = log.ex[name]; if (!v || !Array.isArray(v.sets)) log.ex[name] = { sets: exSets(v) }; return log.ex[name]; }
 function renderTrain(s) {
@@ -449,14 +470,14 @@ function renderTrain(s) {
     const rr = repRange(setsStr), store = log.ex[name] && Array.isArray(log.ex[name].sets) ? log.ex[name] : { sets: exSets(log.ex[name]) };
     const c = coach(name, setsStr, k, recov, dl.active), nSets = store.n > 0 ? store.n : Math.max(dl.active ? 2 : rr.n, store.sets.length);
     totalSets += nSets; const doneN = store.sets.filter(x => x.d).length; doneSets += Math.min(doneN, nSets);
-    const pb = prev[name], allDone = doneN >= nSets;
-    const head = h('div', { class: 'row between', style: 'gap:8px;align-items:flex-start' }, h('div', null, h('div', { class: 'n' + (allDone ? ' done' : '') }, name), h('div', { class: 'm' }, setsStr, pb ? h('span', { class: 'pr' }, ' · best ' + pb.kg + ' kg · 1RM ' + Math.round(pb.e1) + ' kg') : null)), h('span', { class: 'ctag ' + c.tag.replace(/\s/g, '').toLowerCase() }, c.tag));
+    const pb = prev[name], allDone = doneN >= nSets, unit = unitOf(setsStr), timed = unit !== 'reps';
+    const head = h('div', { class: 'row between', style: 'gap:8px;align-items:flex-start' }, h('div', null, h('div', { class: 'n' + (allDone ? ' done' : '') }, name), h('div', { class: 'm' }, setsStr, pb ? h('span', { class: 'pr' }, ' · best ' + pb.kg + ' kg' + (timed || /assisted/i.test(name) ? '' : ' · 1RM ' + Math.round(pb.e1) + ' kg')) : null)), h('span', { class: 'ctag ' + c.tag.replace(/\s/g, '').toLowerCase() }, c.tag));
     const tip = h('div', { class: 'coach' }, c.text, c.kg && isBarbell(name) && c.kg >= 20 ? h('button', { class: 'linkb', type: 'button', onclick: () => openPlates(c.kg) }, ' Load: ' + plateText(c.kg)) : null);
     const rows = h('div', { class: 'sets' });
     for (let i = 0; i < nSets; i++) {
       const st = store.sets[i] || {};
-      const kgI = h('input', { type: 'number', inputmode: 'decimal', step: '0.5', min: '0', placeholder: c.kg != null ? String(c.kg) : 'kg', value: st.kg || '', 'aria-label': name + ' set ' + (i + 1) + ' kg' });
-      const rI = h('input', { type: 'number', inputmode: 'numeric', step: '1', min: '0', placeholder: String(c.reps || rr.lo), value: st.r || '', 'aria-label': name + ' set ' + (i + 1) + ' reps' });
+      const kgI = h('input', { type: 'number', inputmode: 'decimal', step: '0.5', min: '0', placeholder: c.kg != null ? String(c.kg) : (isBodyweight(name) ? 'BW' : 'kg'), value: st.kg || '', 'aria-label': name + ' set ' + (i + 1) + ' kg' });
+      const rI = h('input', { type: 'number', inputmode: 'numeric', step: '1', min: '0', placeholder: String(c.reps || rr.lo), value: st.r || '', 'aria-label': name + ' set ' + (i + 1) + ' ' + unit });
       const save = async () => { const sv = exStore(log, name); while (sv.sets.length <= i) sv.sets.push({ kg: 0, r: 0, d: false }); sv.sets[i] = { ...sv.sets[i], kg: Number(kgI.value) || 0, r: Number(rI.value) || 0 }; await saveLogs(k); };
       kgI.onchange = save; rI.onchange = save;
       const ck = h('button', { class: 'chk' + (st.d ? ' on' : ''), type: 'button', 'aria-label': 'Set ' + (i + 1) + ' done' });
@@ -466,7 +487,7 @@ function renderTrain(s) {
         const kg = Number(kgI.value) || 0, r = Number(rI.value) || 0; sv.sets[i] = { kg, r, d: !was };
         await saveLogs(k); buzz(15);
         if (!was) {
-          const e = e1rm(kg, r); if (pb && kg > 0 && e > pb.e1 + .01) { toast('NEW PR! ' + name + ': ' + kg + ' kg × ' + r + ' (1RM ' + Math.round(e) + ' kg)'); confetti(80); chime('pr'); buzz([30, 40, 60]); }
+          const e = timed ? kg : e1rm(kg, r); if (pb && kg > 0 && e > pb.e1 + .01 && !/assisted/i.test(name)) { toast('NEW PR! ' + name + ': ' + kg + ' kg' + (timed ? '' : ' × ' + r + ' (1RM ' + Math.round(e) + ' kg)')); confetti(80); chime('pr'); buzz([30, 40, 60]); }
           startTimer(S.set.restSec || 90);
         }
         renderTrain(compute());
@@ -481,7 +502,7 @@ function renderTrain(s) {
       if (lastSet && (lastSet.d || lastSet.kg || lastSet.r) && !rmArmed) { rmArmed = true; rmB.textContent = 'Tap again: set ' + nSets + ' has data'; return; }
       const sv = exStore(log, name); sv.n = nSets - 1; sv.sets = sv.sets.slice(0, sv.n); await saveLogs(k); renderTrain(compute()); toast('Set ' + nSets + ' removed');
     };
-    list.append(h('div', { class: 'exc' }, head, tip, h('div', { class: 'setshead' }, h('span', null, 'Set'), h('span', null, 'kg'), h('span'), h('span', null, 'Reps'), h('span')), rows, h('div', { class: 'row between' }, addB, rmB)));
+    list.append(h('div', { class: 'exc' }, head, tip, h('div', { class: 'setshead' }, h('span', null, 'Set'), h('span', null, 'kg'), h('span'), h('span', null, unit === 'reps' ? 'Reps' : unit === 'sec' ? 'Sec' : 'Min'), h('span')), rows, h('div', { class: 'row between' }, addB, rmB)));
   }
   const bar = h('i', { style: `width:${totalSets ? Math.round(doneSets / totalSets * 100) : 0}%` });
   card.append(h('div', { class: 'row between', style: 'margin-top:14px' }, h('b', null, 'Today\'s session'), h('span', { class: 'mute small' }, doneSets + ' / ' + totalSets + ' sets · ' + fmtKg(ds.vol))), h('div', { class: 'prog' }, bar), list);

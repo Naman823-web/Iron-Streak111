@@ -1,5 +1,5 @@
 // Iron Streak service worker: makes the app installable and work offline.
-const VERSION = 'iron-v8';
+const VERSION = 'iron-v9';
 const CORE = ['./', './index.html', './app.js', './ai.js', './sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const RUNTIME = 'iron-runtime-v1';
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
